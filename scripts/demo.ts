@@ -1,50 +1,70 @@
-// Bundle fictional results and the same decision logic for an offline browser walkthrough.
+// Build a self-contained walkthrough. Only fictional inputs enter this file.
 import { readFileSync, writeFileSync } from 'node:fs'
-import { stripTypeScriptTypes } from 'node:module'
-import { check, demo } from '../src/check.ts'
+import { demo } from '../src/check.ts'
+import { examples, review, personalize } from '../src/work.ts'
+import { decide } from '../src/decision.ts'
 import { openStore } from '../src/store.ts'
+
 const now = Date.now()
-const db = openStore(':memory:')
-const result = check(demo(now), now)
+const db = openStore(':memory:', true)
+const team = { ...db.team.get(), source: 'Offline demo · fictional records', health: 'ok' }
+const inputs = { ...demo(now), ...examples(now) }
+const result = review(inputs, team, now)
 db.sync(result, now)
-const initial = db.list().map((c) => ({ ...c, original: 'demo' }))
-db.sync(check(demo(now, true), now), now)
+db.sync(review({ ...inputs, ...demo(now, true) }, team, now), now)
 const tracked = db.list().find((c) => c.id === '1842')
 db.close()
-const read = (name: string) => readFileSync(name, 'utf8')
-const rules = stripTypeScriptTypes(read('src/decision.ts')).replace(
-  'export function decide',
-  'function decide',
-)
-const offline = `
-const initial=${JSON.stringify(initial)}
+const read = (name: string) => readFileSync('public/' + name, 'utf8')
+const body = (name: string) => read(name).split('<body>')[1].split('</body>')[0]
+const client = (name: string) => read(name).replaceAll('await fetch(', 'await offlineRequest(')
+const initial = JSON.stringify({ team, cases: [], tracked: false })
+const runtime = `
+${decide.toString()}
+${personalize.toString()}
+const key='marnie-v14'
+let demoState=JSON.parse(localStorage.getItem(key)||'null')||${initial}
 const tracked=${JSON.stringify(tracked)}
-let cases=structuredClone(initial)
-try {cases=JSON.parse(localStorage.getItem('marnie-demo-v1')) || cases} catch {}
-async function offlineRequest(url, options){
-  const now=Date.now()
-  const body=JSON.parse(options.body||'{}')
-  if(body.action==='reset') cases=structuredClone(initial)
-  else if(body.action==='tracking') cases=cases.map(c=>c.id===tracked.id?tracked:c)
-  else if(url==='/api/decision'){
-    const index=cases.findIndex(c=>c.id===body.id)
-    const next=decide(cases[index],body,now)
-    if(!next) throw Error('Please review the latest details.')
-    cases[index]={...next,revision:next.revision+1}
-  }
-  cases=cases.map(c=>c.until && c.until<=now?{...c,status:'needs_review',until:0,reason:'',revision:c.revision+1}:c)
-  try {localStorage.setItem('marnie-demo-v1',JSON.stringify(cases))} catch {}
-  return {ok:true,json:async()=>({business:'Clover Foods',employee:'Marnie',demo:true,health:'ok',
-    checkedAt:new Date(now).toISOString(),checked:${result.checked},cases})}
-}`
-const app = read('public/app.js')
-  .replace('await fetch(', 'await offlineRequest(')
-  .replace('Checking automatically', 'Offline demo')
-const html = read('public/index.html')
-  .replace(
-    '<link rel="stylesheet" href="/style.css" />',
-    () => '<style>' + read('public/style.css') + '</style>',
-  )
-  .replace('<script src="/app.js" defer></script>', '')
-  .replace('</body>', () => '<script>' + rules + '\n' + offline + '\n' + app + '</script></body>')
-writeFileSync(process.argv[2] || 'Marnie.html', html)
+const base=${JSON.stringify(result.cases)}
+function sync(){
+ const current=personalize({cases:structuredClone(base)},demoState.team).cases
+ demoState.cases=current.map(c=>{
+   if(c.id===tracked.id&&demoState.tracked)return tracked
+   const old=demoState.cases.find(row=>row.id===c.id)
+   const original=JSON.stringify(c)
+   if(old?.original===original&&(!old.until||old.until>Date.now()))return old
+   return {...c,original,status:'needs_review',revision:(old?.revision||0)+1,reason:'',until:0}
+ })
+}
+async function offlineRequest(url,options={}){
+ const body=JSON.parse(options.body||'{}')
+ if(url==='/api/team'&&options.method==='POST'){
+   demoState.team={...body,revision:body.revision+1}
+ }else if(body.action==='reset'){demoState.cases=[];demoState.tracked=false}
+ else if(body.action==='tracking')demoState.tracked=true
+ else if(url==='/api/decision'){
+   const i=demoState.cases.findIndex(c=>c.id===body.id)
+   const next=decide(demoState.cases[i],body,Date.now())
+   if(!next)throw Error('Please review the latest details.')
+   demoState.cases[i]={...next,revision:next.revision+1}
+ }
+ sync()
+ localStorage.setItem(key,JSON.stringify(demoState))
+ return {ok:true,json:async()=>url==='/api/team'?demoState.team:{business:demoState.team.business,employee:'Marnie',demo:true,health:'ok',
+ checkedAt:new Date().toISOString(),checked:${result.checked},cases:demoState.cases}}
+}
+const editor=location.hash==='#team'
+window.addEventListener('hashchange',()=>location.reload())
+document.querySelector('style').textContent=editor?${JSON.stringify(read('team.css'))}:${JSON.stringify(read('style.css'))}
+document.body.innerHTML=editor?${JSON.stringify(body('team.html').replace('href="/"', 'href="#today"'))}:${JSON.stringify(body('index.html').replace('href="/team"', 'href="#team"'))}
+if(editor){
+ ${client('team.js')}
+}else{
+ ${client('app.js').replace('Checking automatically', 'Offline demo')}
+}
+`
+writeFileSync(
+  process.argv[2] || 'Marnie.html',
+  '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Today · Marnie demo</title><style></style><body><script>' +
+    runtime +
+    '</script></body></html>',
+)

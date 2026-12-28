@@ -1,6 +1,10 @@
 const $ = (selector) => document.querySelector(selector)
 const tabs = { needs_review: 'Needs you', waiting: 'Waiting', completed: 'Completed' }
+const caption = (row) =>
+  [row.title, row.id.includes(':') ? '' : '#' + row.id, row.agent].filter(Boolean).join(' · ')
 const priority = ['No shipment found', 'Quantities differ', 'Tracking is missing']
+const rank = (row) =>
+  priority.includes(row.issue) ? priority.indexOf(row.issue) : row.id.startsWith('stock:') ? 3 : 4
 let state,
   tab = 'needs_review',
   expanded = false,
@@ -34,12 +38,12 @@ function render() {
     : n
       ? 'I checked ' +
         state.checked +
-        ' orders. ' +
+        ' records. ' +
         (n === 1 ? 'One needs' : n + ' need') +
         ' your attention.'
       : 'Nothing needs your attention right now.'
   $('#alert').textContent = ok
-    ? ''
+    ? state.coverage || ''
     : 'Check paused. These records may be outdated. I’ll retry automatically.'
   $('#last').textContent = state.checkedAt
     ? 'Last checked at ' +
@@ -59,7 +63,7 @@ function render() {
   }
   const rows = state.cases
     .filter((row) => row.status === tab)
-    .sort((a, b) => priority.indexOf(a.issue) - priority.indexOf(b.issue))
+    .sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id))
   $('#list').replaceChildren()
   if (!rows.length)
     $('#list').append(
@@ -76,8 +80,8 @@ function render() {
     const card = el('article', ''),
       text = el('div', '')
     text.append(
-      el('small', row.title + ' · #' + row.id),
-      el('h3', tab === 'completed' ? 'Shipment confirmed' : row.issue),
+      el('small', caption(row)),
+      el('h3', tab === 'completed' ? 'Resolved' : row.issue),
       el('p', row.reason || row.summary),
     )
     const b = button(
@@ -96,15 +100,16 @@ function openCase(row) {
   const review = row.status === 'needs_review',
     done = row.status === 'completed'
   $('#error').textContent = ''
-  $('#label').textContent = row.title + ' · #' + row.id
-  $('#heading').textContent = done ? 'Shipment confirmed' : row.issue
+  $('#label').textContent = caption(row)
+  $('#heading').textContent = done ? 'Resolved' : row.issue
   $('#why').textContent = row.reason || row.summary
   $('#facts').replaceChildren(...row.evidence.map((s) => el('li', s)))
+  $('label').textContent = row.recipient ? 'Draft for ' + row.recipient : 'Message draft'
   $('#draft').value = row.draft
   $('#draft').readOnly = !review
   $('#draft').hidden = $('label').hidden = done
   $('#note').textContent = done
-    ? 'Verified against the warehouse records.'
+    ? 'Verified against the latest records.'
     : 'Nothing is sent automatically.'
   const act = (action) =>
     request('/api/decision', {
@@ -116,6 +121,28 @@ function openCase(row) {
   const actions = $('#actions')
   actions.replaceChildren()
   if (review) {
+    if (state.ai)
+      actions.append(
+        button('Suggest wording', async (e) => {
+          const b = e.currentTarget,
+            original = $('#draft').value
+          b.disabled = true
+          try {
+            const res = await fetch('/api/suggest', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ id: row.id, revision: row.revision }),
+            })
+            const result = await res.json()
+            if (!res.ok) throw Error(result.error)
+            if (b.isConnected && $('#draft').value === original) $('#draft').value = result.draft
+          } catch (error) {
+            if (b.isConnected) $('#error').textContent = error.message
+          } finally {
+            b.disabled = false
+          }
+        }),
+      )
     const approve = el('button', 'Approve draft', 'primary')
     $('#review').onsubmit = (e) => {
       e.preventDefault()

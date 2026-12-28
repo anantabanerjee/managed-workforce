@@ -16,6 +16,9 @@ export type Snapshot = {
   shipments: Shipment[]
 }
 export type Finding = {
+  request?: string
+  agent?: string
+  recipient?: string
   id: string
   title: string
   summary: string
@@ -129,6 +132,7 @@ export function check(data: Snapshot, now: number) {
       id,
       title: buyer,
       issue: problem[0],
+      request: problem[2],
       summary: problem[1],
       evidence: [
         'Order #' + id + ' · ' + describe(items),

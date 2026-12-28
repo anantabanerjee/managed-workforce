@@ -1,6 +1,9 @@
 import { createServer } from 'node:http'
 import { mkdirSync, readFileSync } from 'node:fs'
-import { check, demo } from './check.ts'
+import { review, examples } from './work.ts'
+import { live } from './sources/live.ts'
+import { suggest } from './drafting.ts'
+import { demo } from './check.ts'
 import { openStore } from './store.ts'
 
 const port = Number(process.env.PORT || 4317)
@@ -8,17 +11,63 @@ const host = '127.0.0.1:' + port
 const file = process.env.ORDER_SNAPSHOT
 const dir = process.env.DATA_DIR || '.data'
 mkdirSync(dir, { recursive: true, mode: 0o700 })
-const db = openStore(dir + (file ? '/orders.sqlite' : '/demo.sqlite'))
-const tracking = () => !file && db.list().some((c) => c.id === '1842' && c.status === 'completed')
+const connected = process.env.ORDER_SOURCE === 'live'
+if ((process.env.ORDER_SOURCE && !connected) || (connected && file))
+  throw Error('Select either live connections or a snapshot')
+const isDemo = !connected && !file
+const db = openStore(
+  dir + (connected ? '/connected.sqlite' : file ? '/orders.sqlite' : '/demo.sqlite'),
+  isDemo,
+)
+const model = process.env.OLLAMA_MODEL
+const source = connected
+  ? 'Faire + Kentro' +
+    (process.env.SAMPLE_SHEET_ID ? ' + Sheets' : '') +
+    (process.env.GMAIL_LABEL_ID ? ' + Gmail' : '')
+  : file
+    ? 'Local snapshot'
+    : 'Fictional demo'
 let checkedAt: string | null = null,
   checked = 0,
-  health = 'incomplete'
-function run(tracked = tracking()) {
-  const now = Date.now()
+  health = 'incomplete',
+  lastAttempt = 0
+let pending: Promise<void> | undefined
+let coverage = ''
+function run(tracked?: boolean) {
+  if (pending) return pending
+  pending = refresh(tracked).finally(() => {
+    pending = undefined
+  })
+  return pending
+}
+async function refresh(tracked?: boolean) {
+  lastAttempt = Date.now()
   try {
-    const data = file ? JSON.parse(readFileSync(file, 'utf8')) : demo(now, tracked)
-    const result = check(data, now)
+    const inputs = connected
+      ? await live(process.env)
+      : file
+        ? JSON.parse(readFileSync(file, 'utf8'))
+        : {
+            ...demo(
+              lastAttempt,
+              tracked ?? db.list().some((c) => c.id === '1842' && c.status === 'completed'),
+            ),
+            ...examples(lastAttempt),
+          }
+    const team = db.team.get()
+    const now = Date.now()
+    const result = review(inputs, team, now)
     db.sync(result, now)
+    const paused = team.agents.filter((a) => !a.enabled).map((a) => a.role)
+    const missing = []
+    if (!inputs.samples || !inputs.replies) missing.push('sample replies')
+    if (!inputs.samples || !inputs.inventory) missing.push('inventory')
+    coverage = [
+      paused.length ? 'Paused: ' + paused.join(', ') : '',
+      missing.length ? 'Not connected: ' + missing.join(', ') : '',
+    ]
+      .filter(Boolean)
+      .join(' · ')
     checkedAt = new Date(now).toISOString()
     checked = result.checked
     health = 'ok'
@@ -26,22 +75,30 @@ function run(tracked = tracking()) {
     health = 'incomplete'
     checked = 0
     checkedAt = null
-    console.error('Check failed:', error instanceof Error ? error.message : 'Invalid input')
+    console.error(
+      'Check failed:',
+      error instanceof Error && !file ? error.message : 'Invalid snapshot',
+    )
   }
+}
+function profile() {
+  return { ...db.team.get(), source, health }
 }
 function today() {
   return {
-    business: file ? 'Order review' : 'Clover Foods',
+    business: db.team.get().business || 'My business',
     employee: 'Marnie',
-    demo: !file,
+    demo: isDemo,
     checkedAt,
     checked,
     health,
+    coverage,
+    ai: !!model,
     cases: db.list(),
   }
 }
-run()
 if (process.argv.includes('--check')) {
+  await run()
   console.log(JSON.stringify(today(), null, 2))
   db.close()
   process.exit(health === 'ok' ? 0 : 1)
@@ -49,6 +106,9 @@ if (process.argv.includes('--check')) {
 
 const assets = new Map([
   ['/', 'text/html'],
+  ['/team', 'text/html'],
+  ['/team.js', 'text/javascript'],
+  ['/team.css', 'text/css'],
   ['/style.css', 'text/css'],
   ['/app.js', 'text/javascript'],
 ])
@@ -67,11 +127,15 @@ createServer(async (req, res) => {
   try {
     if (req.headers.host !== host) return reply(403, { error: 'Local access only' })
     if (req.method === 'GET') {
+      if (url === '/api/team') return reply(200, profile())
       if (url === '/api/today') return reply(200, today())
       const type = assets.get(url)
       if (type) {
         const data = readFileSync(
-          new URL('../public' + (url === '/' ? '/index.html' : url), import.meta.url),
+          new URL(
+            '../public' + (url === '/' ? '/index.html' : url === '/team' ? '/team.html' : url),
+            import.meta.url,
+          ),
         )
         res.writeHead(200, { 'Content-Type': type + '; charset=utf-8' })
         return res.end(data)
@@ -87,19 +151,49 @@ createServer(async (req, res) => {
       req.setEncoding('utf8')
       for await (const chunk of req) {
         raw += chunk
-        if (raw.length > 20000) return reply(413, { error: 'Draft too long.' })
+        if (raw.length > (url === '/api/team' ? 150000 : 20000))
+          return reply(413, { error: 'Draft too long.' })
       }
       const data = JSON.parse(raw)
+      if (url === '/api/team') {
+        try {
+          db.team.save(data)
+        } catch (error) {
+          return reply(409, {
+            error:
+              error instanceof Error && error.message === 'Stale team revision'
+                ? 'Settings changed. Reload before saving.'
+                : 'Check contact emails, required fields and templates.',
+          })
+        }
+        await run()
+        return reply(200, profile())
+      }
+      if (url === '/api/suggest' && model) {
+        const item = db
+          .list()
+          .find(
+            (c) => c.id === data.id && c.revision === data.revision && c.status === 'needs_review',
+          )
+        if (!item || health !== 'ok') return reply(409, { error: 'Review the latest evidence.' })
+        try {
+          return reply(200, { draft: await suggest(item, db.team.get(), model) })
+        } catch {
+          return reply(503, {
+            error: 'Local writing assistant unavailable. Your draft is unchanged.',
+          })
+        }
+      }
       if (url === '/api/decision') {
-        run()
+        await run()
         if (health !== 'ok' || !db.decide(data, Date.now()))
           return reply(409, { error: 'Review the latest records before deciding.' })
       } else if (url === '/api/check') {
-        run()
+        await run()
         if (health !== 'ok') return reply(503, today())
-      } else if (!file && url === '/api/demo' && ['reset', 'tracking'].includes(data?.action)) {
+      } else if (isDemo && url === '/api/demo' && ['reset', 'tracking'].includes(data?.action)) {
         if (data.action === 'reset') db.reset()
-        run(data.action === 'tracking')
+        await run(data.action === 'tracking')
       } else return reply(404, { error: 'Unknown action' })
       return reply(200, today())
     }
@@ -108,4 +202,8 @@ createServer(async (req, res) => {
     reply(error instanceof SyntaxError ? 400 : 500, { error: 'Could not complete this request.' })
   }
 }).listen(port, '127.0.0.1', () => console.log('Open http://' + host))
-setInterval(() => run(), 60000).unref()
+void run()
+setInterval(() => {
+  if (Date.now() - lastAttempt >= (health === 'ok' ? db.team.get().intervalMinutes : 1) * 60000)
+    void run()
+}, 15000).unref()

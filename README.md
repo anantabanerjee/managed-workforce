@@ -1,29 +1,26 @@
 # Marnie · Managed Workforce
 
-An open-source operations assistant for small businesses. Marnie checks orders against warehouse shipments, surfaces the top three exceptions and prepares a message for review.
+Marnie checks the routine work and puts the top three decisions on Today. Review a draft, flag a mistake, or defer a decision. Each issue stays open until the records explain what happened.
 
-## Try v1.1 locally
+**[Download the v1.4 walkthrough](https://github.com/anantabanerjee/managed-workforce/releases/download/v1.4.0/Marnie.html)** and open it in Chrome. It uses fictional records and browser storage. No installation or account needed. Use the local service for automatic checks and real connections.
 
-**For owners** — [Download the standalone demo](https://github.com/anantabanerjee/managed-workforce/releases/download/v1.1.0/Marnie.html) and open it in a browser. It uses fictional orders and saves progress in the browser when storage is available. It simulates incoming tracking. No setup or account required.
+## Try it in five minutes
 
-Use Node.js 26. Download and unpack the source, open the project directory and run `npm start`. Open [Today](http://127.0.0.1:4317). No package installation, account or API key is needed.
+1. Open **Team & settings**. Add your business name, signature and a warehouse contact. Choose Tracking, assign the contact and save.
+2. Back on Today, review North Street Market. Check the contact, edit the draft and approve. Nothing is sent. Open Waiting to copy it.
+3. Under Try the demo, add sample tracking. The issue moves to Completed with proof.
+4. Show all the decisions. Inspect the sample follow-up and compare held demand against available stock. Incoming inventory is shown separately.
+5. Ask the owner which decisions they would delegate, which evidence is missing and what they would still have to check manually.
 
-1. Review North Street Market. Edit and approve the draft. Nothing is sent.
-2. Open Waiting to see the approved message. The shipment still needs tracking.
-3. Open Try the demo and choose Add sample tracking. The case moves to Completed.
-4. Flag an incorrect recommendation or defer a review for 24 hours. Reset demo clears fictional decisions.
+## Run the service
 
-Checks run at startup and every minute while the process is running. Closing the page is fine. Stopping the process stops checks. Start again to resume with saved decisions.
+Use Node.js 26. Run `npm start` and open [Today](http://127.0.0.1:4317) or [Team & settings](http://127.0.0.1:4317/team). No dependency installation. The process runs checks at startup and every 15 minutes by default, even with the page closed. Keep it running. Settings and decisions persist in SQLite.
 
-This is a single-computer pilot using synthetic data or a local snapshot. It uses rules and message templates. It has no hosted login, live business connectors, model calls, sending or financial actions.
+The five workers use deterministic checks and editable templates. Optional local Ollama assistance can suggest wording. Notes supply context and never authorize external actions. This is a single-computer pilot. The service has no hosted login, external message delivery, order writes or financial actions.
 
-## Verify and operate
-
-- `npm test` runs the automated tests.
-- `npm run check-orders` processes one snapshot and prints the review list.
-- `node scripts/smoke.ts` checks the running demo.
-- `node scripts/demo.ts` builds the standalone walkthrough from the fictional fixture.
-- [Operator guide](docs/operator.md)
-- [Product specification](docs/mvp.md) · [Release criteria](docs/release-criteria.md) · [Roadmap to v2](docs/roadmap.md)
+- [Operator guide and connection requirements](docs/operator.md)
+- [Roadmap and design references](docs/roadmap.md)
+- `npm test` runs offline tests. `node scripts/smoke.ts` checks the running service.
+- `npm run check-orders` runs one check. `node scripts/demo.ts` builds the fictional walkthrough.
 
 MIT licensed.

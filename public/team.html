@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Team · Marnie</title>
+    <link rel="stylesheet" href="/team.css" />
+    <script src="/team.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <div class="layout">
+      <aside class="sidebar" aria-label="Team navigation">
+        <div class="sidebar__inner">
+          <div class="brand-lockup">
+            <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true" class="brand-mark">
+              <rect width="32" height="32" rx="10" fill="currentColor" />
+              <path
+                d="M7 22V11q0-3 2-1l7 9 7-9q2-2 2 1v11"
+                stroke="#0a0a0a"
+                stroke-width="3"
+                fill="none"
+                stroke-linecap="round"
+              />
+            </svg>
+            <span class="brand-name">Marnie</span>
+          </div>
+          <p class="sidebar-tag">Team editor</p>
+          <a class="back-link" href="/">← Back to Today</a>
+          <nav class="section-nav" aria-label="Workspace sections">
+            <button type="button" data-view="brand" class="nav-btn">Brand &amp; voice</button>
+            <button type="button" data-view="contacts" class="nav-btn">Contacts</button>
+            <button type="button" data-view="automation" class="nav-btn">Automatic checks</button>
+          </nav>
+          <div class="roster-head">
+            <h2 class="roster-title">Team roster</h2>
+            <p class="roster-hint">Pause or refine each role. Checks run automatically. You approve messages.</p>
+          </div>
+          <ul id="roster" class="roster" role="list"></ul>
+        </div>
+      </aside>
+      <div class="workspace">
+        <header class="topbar">
+          <div class="topbar__inner">
+            <div>
+              <p class="eyebrow" id="view-label">Loading…</p>
+              <h1 class="page-title" id="page-title">Team</h1>
+            </div>
+            <div class="topbar-actions">
+              <span id="dirty-pill" class="pill pill--warn" hidden>Unsaved changes</span>
+              <span id="health-pill" class="pill" hidden></span>
+              <button type="button" id="save" class="btn btn--primary" disabled>Save team</button>
+            </div>
+          </div>
+        </header>
+        <main id="main" class="main" tabindex="-1">
+          <div id="banner" class="banner" role="alert" hidden></div>
+          <div id="panel" class="panel" aria-live="polite"></div>
+        </main>
+      </div>
+    </div>
+    <template id="tpl-brand">
+      <section class="block">
+        <p class="lede">
+          These settings shape drafted messages. Marnie still prepares everything for your review—nothing
+          is sent or changed in your systems automatically.
+        </p>
+        <label class="field">
+          <span class="label">Business name</span>
+          <input type="text" name="business" autocomplete="organization" maxlength="200" required />
+        </label>
+        <label class="field">
+          <span class="label">Voice</span>
+          <span class="hint">Tone guidance for drafts (review notes for you and the service team).</span>
+          <textarea name="voice" rows="3" maxlength="4000"></textarea>
+        </label>
+        <label class="field">
+          <span class="label">Signature</span>
+          <span class="hint">Included in each draft before review.</span>
+          <textarea name="signature" rows="2" maxlength="500"></textarea>
+        </label>
+        <label class="field">
+          <span class="label">Operating rules</span>
+          <span class="hint">Standing guardrails Marnie should respect when preparing work.</span>
+          <textarea name="rules" rows="5" maxlength="4000"></textarea>
+        </label>
+      </section>
+    </template>
+    <template id="tpl-contacts">
+      <section class="block">
+        <p class="lede">
+          Contacts for warehouse drafts. Sample follow-ups use the buyer from the sample record. Assign a contact to each agent when someone should own that
+          responsibility.
+        </p>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Email</th>
+                <th scope="col">Role</th>
+                <th scope="col"><span class="sr-only">Remove</span></th>
+              </tr>
+            </thead>
+            <tbody id="contacts-body"></tbody>
+          </table>
+        </div>
+        <button type="button" id="add-contact" class="btn btn--ghost">Add contact</button>
+      </section>
+    </template>
+    <template id="tpl-automation">
+      <section class="block">
+        <p class="lede">
+          Marnie checks connected records automatically while the service is running.
+        </p>
+        <label class="field field--inline">
+          <span class="label">Check every</span>
+          <input type="number" name="intervalMinutes" min="5" max="1440" step="1" required />
+          <span class="suffix">minutes (5–1440)</span>
+        </label>
+        <dl class="meta">
+          <div>
+            <dt>Source</dt>
+            <dd id="meta-source">—</dd>
+          </div>
+          <div>
+            <dt>Health</dt>
+            <dd id="meta-health">—</dd>
+          </div>
+          <div>
+            <dt>Revision</dt>
+            <dd id="meta-revision">—</dd>
+          </div>
+        </dl>
+      </section>
+    </template>
+    <template id="tpl-agent">
+      <section class="block">
+        <div class="agent-head">
+          <label class="toggle">
+            <input type="checkbox" name="enabled" />
+            <span>Responsibility active</span>
+          </label>
+          <p class="hint">When paused, Marnie stops new recommendations and keeps the notes.</p>
+        </div>
+        <label class="field">
+          <span class="label">Display name</span>
+          <input type="text" name="name" maxlength="120" required />
+        </label>
+        <p class="field-static">
+          <span class="label">Assignment</span>
+          <span id="agent-role" class="role-tag"></span>
+        </p>
+        <label class="field">
+          <span class="label">Contact</span>
+          <select name="contact">
+            <option value="">— No contact —</option>
+          </select>
+        </label>
+        <label class="field">
+          <span class="label">Instructions</span>
+          <span class="hint">Review notes: how this agent should prioritize and phrase work.</span>
+          <textarea name="instructions" rows="5" maxlength="4000"></textarea>
+        </label>
+        <label class="field">
+          <span class="label">Memory</span>
+          <span class="hint">Review notes: context to carry forward between checks.</span>
+          <textarea name="memory" rows="4" maxlength="4000"></textarea>
+        </label>
+        <label class="field">
+          <span class="label">Message template</span>
+          <span class="hint"
+            >Include <code>{order}</code> and <code>{request}</code> in each template.</span
+          >
+          <textarea name="template" rows="6" maxlength="2000" required></textarea>
+        </label>
+      </section>
+    </template>
+  </body>
+</html>

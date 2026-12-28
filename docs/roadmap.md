@@ -1,6 +1,6 @@
 # From a local review list to a managed employee
 
-Only v1.1 is the local pilot. Future milestones depend on the business granting access and confirming which existing systems already do the work. Each release has a concrete test. Keep setup and troubleshooting with the operator.
+The v1.4 pilot includes v1.2–1.4 together. Live verification remains outstanding. The next checkpoint is v1.5 finance. Future milestones depend on the business granting access and confirming which existing systems already do the work. Each release has a concrete test. Keep setup and troubleshooting with the operator.
 
 | Version | Work the owner can hand off | Evidence needed to move on |
 | --- | --- | --- |
@@ -23,3 +23,6 @@ A connector reports what it read, when, which business it belongs to, what it co
 - [OpenAI Agents SDK run state](https://github.com/openai/openai-agents-python/blob/main/src/agents/run_state.py) associates approval with a specific pending action. Here each decision is bound to a case revision and never grants standing permission.
 
 These are design references. No upstream runtime or copied implementation is required.
+
+
+[CopilotKit OpenBot memory](https://github.com/CopilotKit/OpenBot/blob/main/api/openapi/memory.yaml) and its [memory isolation test](https://github.com/CopilotKit/OpenBot/blob/main/agent-claude-sdk/tests/test_memory_is_data.py) informed the distinction between operator instructions and saved context. The local pilot stores operator-authored notes per responsibility in each business database. It does not learn or retrieve memories across businesses.

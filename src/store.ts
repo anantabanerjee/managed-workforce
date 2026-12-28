@@ -1,8 +1,9 @@
+import { teamStore } from './team.ts'
 import { DatabaseSync } from 'node:sqlite'
 import type { check } from './check.ts'
 
 import { decide as transition, type Entry, type Decision } from './decision.ts'
-export function openStore(path: string) {
+export function openStore(path: string, demo = false) {
   const db = new DatabaseSync(path)
   db.exec(`PRAGMA busy_timeout=3000;
     CREATE TABLE IF NOT EXISTS cases(id TEXT PRIMARY KEY, body TEXT NOT NULL);
@@ -31,6 +32,7 @@ export function openStore(path: string) {
     }
   }
   return {
+    team: teamStore(db, demo),
     sync(result: ReturnType<typeof check>, now: number) {
       transaction(() => {
         const active = new Set(result.cases.map((c) => c.id))
@@ -41,13 +43,13 @@ export function openStore(path: string) {
           if (
             !active.has(entry.id) &&
             !result.proof.has(entry.id) &&
-            entry.reason !== 'Order outside the current check.'
+            entry.reason !== 'Outside the current check.'
           ) {
             save(
               {
                 ...entry,
                 status: 'waiting',
-                reason: 'Order outside the current check.',
+                reason: 'Outside the current check.',
                 until: 0,
                 original: '',
               },
@@ -79,7 +81,11 @@ export function openStore(path: string) {
                 ...old,
                 evidence: result.proof.get(id)!,
                 status: 'completed',
-                reason: 'Quantities match and tracking is on file.',
+                reason: id.startsWith('stock:')
+                  ? 'Available stock covers held requests.'
+                  : id.startsWith('sales:')
+                    ? 'No follow-up needed.'
+                    : 'Quantities match and tracking is on file.',
                 until: 0,
               },
               'resolved',
