@@ -1,0 +1,7 @@
+/Business Audit/
+/.data/
+/.env*
+*.sqlite*
+*.db*
+node_modules/
+.DS_Store
