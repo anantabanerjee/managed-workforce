@@ -226,7 +226,8 @@ function bindAgent(panel) {
     return
   }
   normalizeAgent(agent)
-  if (agent.id === 'sales') panel.querySelector('select').closest('label').hidden = true
+  if (agent.id === 'sales' || agent.id === 'finance')
+    panel.querySelector('select').closest('label').hidden = true
   $('#agent-role', panel).textContent = agent.role || '—'
   const map = {
     enabled: (el) => {

@@ -41,10 +41,10 @@ describe('team', () => {
     const prodTeam = prod.store.get()
     assert.equal(prodTeam.business, '')
     assert.deepEqual(prodTeam.contacts, [])
-    assert.equal(prodTeam.agents.length, 5)
+    assert.equal(prodTeam.agents.length, 6)
     assert.deepEqual(
       prodTeam.agents.map((a) => a.id),
-      ['fulfillment', 'quantity', 'tracking', 'sales', 'stock'],
+      ['fulfillment', 'quantity', 'tracking', 'sales', 'stock', 'finance'],
     )
     assert.ok(prodTeam.agents.every((a) => a.enabled))
     assert.ok(prodTeam.agents.every((a) => a.template.includes('{request}')))

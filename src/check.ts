@@ -16,6 +16,8 @@ export type Snapshot = {
   shipments: Shipment[]
 }
 export type Finding = {
+  blocked?: boolean
+  reference?: string
   request?: string
   agent?: string
   recipient?: string

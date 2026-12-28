@@ -41,7 +41,7 @@ const needStr = (o: Record<string, unknown>, k: string) => {
       Array.isArray(j.cases),
   )
   for (const c of j.cases as Record<string, unknown>[]) {
-    for (const k of ['id', 'title', 'draft'] as const) needStr(c, k)
+    for (const k of ['id', 'title'] as const) needStr(c, k)
     assert.ok(
       Number.isInteger(c.revision) && (c.revision as number) >= 0 && STATUS.has(c.status as string),
     )

@@ -1,6 +1,6 @@
 # From a local review list to a managed employee
 
-The v1.4 pilot includes v1.2–1.4 together. Live verification remains outstanding. The next checkpoint is v1.5 finance. Future milestones depend on the business granting access and confirming which existing systems already do the work. Each release has a concrete test. Keep setup and troubleshooting with the operator.
+The v1.5 pilot includes invoice review. Verify connections and coverage with each business before replacing its existing workflow. Future milestones depend on the business granting access and confirming which existing systems already do the work. Each release has a concrete test. Keep setup and troubleshooting with the operator.
 
 | Version | Work the owner can hand off | Evidence needed to move on |
 | --- | --- | --- |

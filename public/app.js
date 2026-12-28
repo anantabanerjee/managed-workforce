@@ -4,7 +4,13 @@ const caption = (row) =>
   [row.title, row.id.includes(':') ? '' : '#' + row.id, row.agent].filter(Boolean).join(' · ')
 const priority = ['No shipment found', 'Quantities differ', 'Tracking is missing']
 const rank = (row) =>
-  priority.includes(row.issue) ? priority.indexOf(row.issue) : row.id.startsWith('stock:') ? 3 : 4
+  row.blocked
+    ? -1
+    : priority.includes(row.issue)
+      ? priority.indexOf(row.issue)
+      : row.id.startsWith('stock:')
+        ? 3
+        : 4
 let state,
   tab = 'needs_review',
   expanded = false,
@@ -34,7 +40,7 @@ function render() {
   })
   const n = count('needs_review')
   $('#brief').textContent = !ok
-    ? 'I couldn’t verify the latest orders.'
+    ? 'I couldn’t verify the latest records.'
     : n
       ? 'I checked ' +
         state.checked +
@@ -107,10 +113,12 @@ function openCase(row) {
   $('label').textContent = row.recipient ? 'Draft for ' + row.recipient : 'Message draft'
   $('#draft').value = row.draft
   $('#draft').readOnly = !review
-  $('#draft').hidden = $('label').hidden = done
-  $('#note').textContent = done
-    ? 'Verified against the latest records.'
-    : 'Nothing is sent automatically.'
+  $('#draft').hidden = $('label').hidden = done || !!row.blocked
+  $('#note').textContent = row.blocked
+    ? 'Compare the records in QuickBooks and Brex. No reminder can be approved.'
+    : done
+      ? 'Verified against the latest records.'
+      : 'Nothing is sent automatically.'
   const act = (action) =>
     request('/api/decision', {
       id: row.id,
@@ -120,8 +128,14 @@ function openCase(row) {
     })
   const actions = $('#actions')
   actions.replaceChildren()
-  if (review) {
-    if (state.ai)
+  if (review && row.blocked) {
+    $('#review').onsubmit = (e) => e.preventDefault()
+    actions.append(
+      button('Review tomorrow', () => act('defer'), 'primary'),
+      button('Flag a mistake', () => act('flag')),
+    )
+  } else if (review) {
+    if (state.ai && !row.id.startsWith('finance:'))
       actions.append(
         button('Suggest wording', async (e) => {
           const b = e.currentTarget,
@@ -213,6 +227,7 @@ $('#more').onclick = () => {
   expanded = true
   render()
 }
+$('#settle').onclick = () => request('/api/demo', { action: 'settle' })
 $('#track').onclick = () => request('/api/demo', { action: 'tracking' })
 $('#reset').onclick = () => {
   if (confirm('Clear demo decisions and start over?')) {

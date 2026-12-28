@@ -16,7 +16,8 @@ export function decide(row: Entry | undefined, d: Decision, now: number): Entry 
   }
   if (row.status !== 'needs_review') return undefined
   if (d.action === 'approve') {
-    if (typeof d.draft !== 'string' || !d.draft.trim() || d.draft.length > 4000) return undefined
+    if (row.blocked || typeof d.draft !== 'string' || !d.draft.trim() || d.draft.length > 4000)
+      return undefined
     row.draft = d.draft.trim()
     row.reason = 'Draft approved. Copy and send it yourself.'
   } else if (d.action === 'defer') {

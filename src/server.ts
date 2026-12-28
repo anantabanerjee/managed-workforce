@@ -1,6 +1,7 @@
 import { createServer } from 'node:http'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { review, examples } from './work.ts'
+import { financeInputs } from './sources/finance.ts'
 import { live } from './sources/live.ts'
 import { suggest } from './drafting.ts'
 import { demo } from './check.ts'
@@ -14,52 +15,82 @@ mkdirSync(dir, { recursive: true, mode: 0o700 })
 const connected = process.env.ORDER_SOURCE === 'live'
 if ((process.env.ORDER_SOURCE && !connected) || (connected && file))
   throw Error('Select either live connections or a snapshot')
-const isDemo = !connected && !file
+const money = process.env.FINANCE_SOURCE === 'live'
+if ((process.env.FINANCE_SOURCE && !money) || (money && file))
+  throw Error('Choose a snapshot or live finance')
+const isDemo = !connected && !file && !money
 const db = openStore(
-  dir + (connected ? '/connected.sqlite' : file ? '/orders.sqlite' : '/demo.sqlite'),
+  dir +
+    (money
+      ? connected
+        ? '/combined.sqlite'
+        : '/finance.sqlite'
+      : connected
+        ? '/connected.sqlite'
+        : file
+          ? '/orders.sqlite'
+          : '/demo.sqlite'),
   isDemo,
 )
 const model = process.env.OLLAMA_MODEL
-const source = connected
+const orderSource = connected
   ? 'Faire + Kentro' +
     (process.env.SAMPLE_SHEET_ID ? ' + Sheets' : '') +
     (process.env.GMAIL_LABEL_ID ? ' + Gmail' : '')
   : file
     ? 'Local snapshot'
     : 'Fictional demo'
+const source = money ? (connected ? orderSource + ' + ' : '') + 'QuickBooks + Brex' : orderSource
 let checkedAt: string | null = null,
   checked = 0,
   health = 'incomplete',
   lastAttempt = 0
 let pending: Promise<void> | undefined
 let coverage = ''
-function run(tracked?: boolean) {
+function run(action?: string) {
   if (pending) return pending
-  pending = refresh(tracked).finally(() => {
+  pending = refresh(action).finally(() => {
     pending = undefined
   })
   return pending
 }
-async function refresh(tracked?: boolean) {
+async function refresh(action?: string) {
   lastAttempt = Date.now()
   try {
     const inputs = connected
       ? await live(process.env)
-      : file
-        ? JSON.parse(readFileSync(file, 'utf8'))
-        : {
-            ...demo(
-              lastAttempt,
-              tracked ?? db.list().some((c) => c.id === '1842' && c.status === 'completed'),
-            ),
-            ...examples(lastAttempt),
+      : money
+        ? {
+            orders: [],
+            shipments: [],
+            complete: true,
+            captured: new Date(lastAttempt).toISOString(),
           }
+        : file
+          ? JSON.parse(readFileSync(file, 'utf8'))
+          : {
+              ...demo(
+                lastAttempt,
+                action === 'tracking' ||
+                  db.list().some((c) => c.id === '1842' && c.status === 'completed'),
+              ),
+              ...examples(lastAttempt),
+            }
+    if (
+      isDemo &&
+      (action === 'settle' ||
+        db.list().some((c) => c.id === 'finance:D1' && c.status === 'completed'))
+    )
+      inputs.invoices[0].balance = 0
+    if (money) Object.assign(inputs, await financeInputs(process.env))
     const team = db.team.get()
     const now = Date.now()
     const result = review(inputs, team, now)
     db.sync(result, now)
     const paused = team.agents.filter((a) => !a.enabled).map((a) => a.role)
     const missing = []
+    if (!inputs.invoices) missing.push('receivables')
+    if (money && !connected) missing.push('orders')
     if (!inputs.samples || !inputs.replies) missing.push('sample replies')
     if (!inputs.samples || !inputs.inventory) missing.push('inventory')
     coverage = [
@@ -77,7 +108,11 @@ async function refresh(tracked?: boolean) {
     checkedAt = null
     console.error(
       'Check failed:',
-      error instanceof Error && !file ? error.message : 'Invalid snapshot',
+      money
+        ? 'Check QuickBooks and Brex access or input data.'
+        : error instanceof Error && !file
+          ? error.message
+          : 'Invalid snapshot',
     )
   }
 }
@@ -175,7 +210,8 @@ createServer(async (req, res) => {
           .find(
             (c) => c.id === data.id && c.revision === data.revision && c.status === 'needs_review',
           )
-        if (!item || health !== 'ok') return reply(409, { error: 'Review the latest evidence.' })
+        if (!item || item.id.startsWith('finance:') || health !== 'ok')
+          return reply(409, { error: 'Review the latest evidence.' })
         try {
           return reply(200, { draft: await suggest(item, db.team.get(), model) })
         } catch {
@@ -191,9 +227,13 @@ createServer(async (req, res) => {
       } else if (url === '/api/check') {
         await run()
         if (health !== 'ok') return reply(503, today())
-      } else if (isDemo && url === '/api/demo' && ['reset', 'tracking'].includes(data?.action)) {
+      } else if (
+        isDemo &&
+        url === '/api/demo' &&
+        ['reset', 'tracking', 'settle'].includes(data?.action)
+      ) {
         if (data.action === 'reset') db.reset()
-        await run(data.action === 'tracking')
+        await run(data.action)
       } else return reply(404, { error: 'Unknown action' })
       return reply(200, today())
     }

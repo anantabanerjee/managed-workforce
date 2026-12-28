@@ -31,3 +31,26 @@ Set INVENTORY_SHEET=1 and SAMPLE_SHEET_ID with Google authorization. Inventory!A
 OLLAMA_MODEL enables Suggest wording with a locally installed model at 127.0.0.1:11434. The local model receives the selected case, notes and team guidance. It has no tools. Review all drafts. Templates work without a model.
 
 A failed check blocks decisions. Inspect service logs and the Automatic checks section in Team & settings. Verify access, mappings and capture timestamps. A failed check retries after about a minute. There is no external operator alert yet. Stop the service before copying or restoring DATA_DIR. For offboarding revoke the provider credentials and remove the deployment's database and backups according to the owner's retention instructions.
+
+## v1.5 · Receivables
+
+Start with a separate DATA_DIR and FINANCE_SOURCE=live. Leave ORDER_SOURCE unset for finance alone. Add ORDER_SOURCE=live only for a combined deployment. Each mode has a separate database. Use one directory and one process per business and environment. Never mix sandbox books with production deposits.
+
+| Setting | Purpose |
+| --- | --- |
+| QBO_REALM_ID | QuickBooks Online company ID |
+| QBO_ACCESS_TOKEN | Short-lived OAuth access for a first check |
+| QBO_CLIENT_ID, QBO_CLIENT_SECRET, QBO_REFRESH_TOKEN_FILE | For recurring checks, use these instead of a direct token. Store the current refresh token alone in an absolute path outside the repo with permissions 0600. The service needs write access to its directory for atomic rotation. |
+| BREX_ACCOUNT_ID | One Brex cash account receiving the business's payments |
+| BREX_TOKEN | Dashboard token with transactions.cash.readonly |
+| BUSINESS_TIMEZONE | IANA time zone for the invoice due date. Defaults to America/New_York. |
+
+Run `node --env-file=/absolute/path/to/private.env src/server.ts --check` locally. The output includes business data. For a schedule remove `--check`. Do not commit credentials, output or exports. After a crash, verify no other process uses the refresh file before removing a stale .lock file. Renew consent if the latest token was lost.
+
+The [QuickBooks Accounting scope](https://developer.intuit.com/app/developer/qbo/docs/learn/scopes) grants broader access than the program uses. Marnie reads invoices and can renew authorization. It does not post accounting entries. The [Brex cash feed](https://developer.brex.com/openapi/transactions_api/transactions/listcashtransactions) covers posted transactions on the configured account. Pending payments, other accounts and payment processors are outside coverage.
+
+Use USD books only. Check DocNumber and due dates. Verify one closed invoice, one open invoice and one known deposit before relying on the list. Missing authorization, incomplete feeds and malformed records stop review. Only a zero QuickBooks balance resolves a case. A zero balance may reflect credits or a void.
+
+A partial balance or possible deposit blocks the draft. A deposit on or after issue may match by amount, invoice reference or buyer name. Review the evidence manually. Amount matches can be coincidental and combined payments can lack recognizable references. For a full overdue balance with no candidate, check other payment channels before copying a draft. No reminder is sent. Local AI suggestions are disabled for finance.
+
+For offline replay, include both invoices and deposits in the existing snapshot. Use empty orders and shipments arrays for finance only. See tests/finance.test.ts for the normalized fields, YYYY-MM-DD dates and integer cents.

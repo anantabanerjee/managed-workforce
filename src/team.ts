@@ -20,13 +20,14 @@ export type Team = {
   intervalMinutes: number
 }
 
-const AGENT_IDS = ['fulfillment', 'quantity', 'tracking', 'sales', 'stock'] as const
+const AGENT_IDS = ['fulfillment', 'quantity', 'tracking', 'sales', 'stock', 'finance'] as const
 const AGENT_ROLES: Record<(typeof AGENT_IDS)[number], string> = {
   fulfillment: 'Missing shipments',
   quantity: 'Quantity mismatches',
   tracking: 'Tracking',
   sales: 'Sample follow-ups',
   stock: 'Inventory checks',
+  finance: 'Receivables',
 }
 const DEFAULT_TEMPLATE = 'Hi, could you please {request} for order #{order}? Thank you!'
 const DEFAULT_NAMES: Record<(typeof AGENT_IDS)[number], string> = {
@@ -35,6 +36,7 @@ const DEFAULT_NAMES: Record<(typeof AGENT_IDS)[number], string> = {
   tracking: 'Tracking',
   sales: 'Sample follow-ups',
   stock: 'Inventory checks',
+  finance: 'Receivables',
 }
 
 const LIMIT = {
@@ -110,11 +112,13 @@ function defaultAgents(): Team['agents'] {
     memory: '',
     contact: '',
     template:
-      id === 'sales'
-        ? 'Hi {order}, could you please {request}? Thank you!'
-        : id === 'stock'
-          ? 'Hi, could you please {request}? Reference: {order}. Thank you!'
-          : DEFAULT_TEMPLATE,
+      id === 'finance'
+        ? 'Hi, could you please {request} for invoice #{order}? Thank you!'
+        : id === 'sales'
+          ? 'Hi {order}, could you please {request}? Thank you!'
+          : id === 'stock'
+            ? 'Hi, could you please {request}? Reference: {order}. Thank you!'
+            : DEFAULT_TEMPLATE,
   }))
 }
 
@@ -233,6 +237,8 @@ export function teamStore(db: DatabaseSync, demo: boolean) {
     const row = select.get() as { revision: number; body: string } | undefined
     if (!row) return undefined
     const saved = JSON.parse(row.body) as Team
+    if (!saved.agents.some((a) => a.id === 'finance'))
+      saved.agents.push(defaultAgents().find((a) => a.id === 'finance')!)
     return { ...saved, revision: Number(row.revision) }
   }
 

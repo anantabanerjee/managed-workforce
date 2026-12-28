@@ -81,11 +81,13 @@ export function openStore(path: string, demo = false) {
                 ...old,
                 evidence: result.proof.get(id)!,
                 status: 'completed',
-                reason: id.startsWith('stock:')
-                  ? 'Available stock covers held requests.'
-                  : id.startsWith('sales:')
-                    ? 'No follow-up needed.'
-                    : 'Quantities match and tracking is on file.',
+                reason: id.startsWith('finance:')
+                  ? 'QuickBooks now shows a zero balance.'
+                  : id.startsWith('stock:')
+                    ? 'Available stock covers held requests.'
+                    : id.startsWith('sales:')
+                      ? 'No follow-up needed.'
+                      : 'Quantities match and tracking is on file.',
                 until: 0,
               },
               'resolved',
