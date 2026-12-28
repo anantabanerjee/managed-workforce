@@ -1,0 +1,15 @@
+{
+  "orders": [
+    {"id":"1842","buyer":"North Street Market","kind":"sale","items":{"chai":3}},
+    {"id":"1847","buyer":"Juniper Grocers","kind":"sale","items":{"cocoa":4}},
+    {"id":"1851","buyer":"Bloom Pantry","kind":"sale","items":{"vanilla":2}},
+    {"id":"1853","buyer":"Hilltop Foods","kind":"sale","items":{"chai":1,"cocoa":2}},
+    {"id":"1856","buyer":"Sunday Goods","kind":"sample","items":{"chai":1}}
+  ],
+  "shipments": [
+    {"id":"A1","order":"1842","items":{"chai":3},"tracking":""},
+    {"id":"A2","order":"1851","items":{"vanilla":3},"tracking":"DEMO-12"},
+    {"id":"A3","order":"1853","items":{"chai":1},"tracking":"DEMO-13"},
+    {"id":"A4","order":"1853","items":{"cocoa":2},"tracking":"DEMO-14"}
+  ]
+}

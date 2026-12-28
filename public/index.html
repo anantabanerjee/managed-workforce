@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Today · Marnie</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <div class="logo">
+          <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="10" fill="#155646" />
+            <path
+              d="M7 22V11q0-3 2-1l7 9 7-9q2-2 2 1v11"
+              stroke="#e6f5b1"
+              stroke-width="3"
+              fill="none"
+              stroke-linecap="round"
+            /></svg
+          >Marnie
+        </div>
+        <span id="business"></span>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="intro">
+        <div id="date"></div>
+        <h1>Today</h1>
+        <p id="brief">Checking your records…</p>
+      </section>
+      <div role="alert" id="alert"></div>
+      <nav aria-label="Work list"></nav>
+      <section id="list" aria-label="Tasks"></section>
+      <button id="more" hidden>Show all</button>
+      <footer>
+        <span id="last"></span>
+        <details id="demo" hidden>
+          <summary>Try the demo</summary>
+          <p>
+            These orders are fictional. Review North Street Market, approve its draft, then simulate
+            the warehouse adding tracking. Look in Completed to see what changed.
+          </p>
+          <button id="track">Add sample tracking</button> <button id="reset">Reset demo</button>
+        </details>
+      </footer>
+    </main>
+    <dialog aria-labelledby="heading">
+      <form id="review">
+        <button type="button" id="close" aria-label="Close">×</button>
+        <small id="label"></small>
+        <h2 id="heading"></h2>
+        <p id="why"></p>
+        <ul id="facts"></ul>
+        <label for="draft">Message to the warehouse</label>
+        <textarea id="draft" rows="4" maxlength="4000" required></textarea>
+        <p id="note">Nothing is sent automatically.</p>
+        <div id="actions"></div>
+        <div id="error" role="alert"></div>
+      </form>
+    </dialog>
+  </body>
+</html>
