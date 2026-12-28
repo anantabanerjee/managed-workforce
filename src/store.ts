@@ -105,7 +105,7 @@ export function openStore(path: string) {
           const { original, ...entry }: Entry = JSON.parse(String(r.body))
           return { ...entry, paused: !original }
         }),
-    reset: () => db.exec('DELETE FROM cases; DELETE FROM history'),
+    reset: () => transaction(() => db.exec('DELETE FROM cases; DELETE FROM history')),
     close: () => db.close(),
   }
 }

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
+import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import { check, demo } from '../src/check.ts'
@@ -17,6 +18,34 @@ beforeEach(() => {
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
 describe('store', () => {
+  it('keeps cases intact if reset cannot clear history', (t) => {
+    const store = openStore(dbPath)
+    const db = new DatabaseSync(dbPath)
+    t.after(() => {
+      db.close()
+      store.close()
+    })
+    store.sync(check(demo(NOW), NOW), NOW)
+    const original = store.list()
+    db.exec(`CREATE TRIGGER block_reset BEFORE DELETE ON history
+      BEGIN SELECT RAISE(ABORT, 'history locked'); END`)
+    assert.throws(() => store.reset(), /history locked/)
+    assert.deepEqual(store.list(), original)
+    db.exec('DROP TRIGGER block_reset')
+    store.reset()
+    assert.deepEqual(store.list(), [])
+  })
+
+  it('retires an unreviewed draft when tracking arrives and rejects stale approval', (t) => {
+    const store = openStore(dbPath)
+    t.after(() => store.close())
+    store.sync(check(demo(NOW), NOW), NOW)
+    const draft = store.list().find((row) => row.id === '1842')!
+    store.sync(check(demo(NOW, true), NOW), NOW)
+    assert.equal(store.list().find((row) => row.id === draft.id)?.status, 'completed')
+    assert.equal(store.decide({ ...draft, action: 'approve' }, NOW), false)
+  })
+
   it('persists cases across close and reopen', () => {
     const first = openStore(dbPath)
     first.sync(check(demo(NOW), NOW), NOW)
